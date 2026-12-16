@@ -1,0 +1,454 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>LE CONG THANH - WET's PM</title>
+
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    body {
+      background: #f5f6f8;
+      min-height: 100vh;
+    }
+
+    .main-container {
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 15px;
+    }
+
+    .hero {
+      border-radius: 10px;
+      margin-bottom: 15px;
+    }
+
+    .hero-body {
+      padding: 22px 15px;
+    }
+
+    .title {
+      font-size: 23px;
+      text-align: center;
+    }
+
+    #reader {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 8px;
+    }
+
+    #status {
+      text-align: center;
+      font-weight: bold;
+      margin: 15px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .result-box {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 12px;
+      margin: 12px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .button {
+      margin-top: 8px;
+    }
+
+    .step-label {
+      color: #666;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="main-container">
+
+  <section class="hero is-warning">
+    <div class="hero-body">
+      <p class="title">
+        LE CONG THANH - WET's PM
+      </p>
+    </div>
+  </section>
+
+  <label class="label">Work Station</label>
+
+  <input
+    id="workstation"
+    class="input is-primary"
+    type="text"
+    value="LE CONG THANH"
+    readonly
+  >
+
+  <div id="status" class="notification is-info is-light">
+    Đang mở camera...
+  </div>
+
+  <div id="reader"></div>
+
+  <div class="result-box">
+
+    <div class="step-label">
+      STEP 1 - MACHINE NAME
+    </div>
+
+    <strong id="machineResult">
+      Chưa quét
+    </strong>
+
+    <hr>
+
+    <div class="step-label">
+      STEP 2 - REASON
+    </div>
+
+    <strong id="reasonResult">
+      Chưa quét
+    </strong>
+
+  </div>
+
+  <button
+    id="startButton"
+    class="button is-primary is-fullwidth"
+    onclick="resetAndStart()">
+    Mở camera / Quét lại
+  </button>
+
+</div>
+
+<script>
+
+const API_URL =
+  "https://script.google.com/macros/s/AKfycbzaAjvdComHZFVQmyCvfK67e993xw-h-q5VBHwf6YILKi6BTenCBfRKDdaHHJF7z4gKfQ/exec";
+
+const WORKSTATION = "LE CONG THANH";
+
+let scanner = null;
+let machineName = null;
+let reason = null;
+
+let currentStep = 1;
+let processing = false;
+let starting = false;
+
+const config = {
+  fps: 10,
+
+  qrbox: function(width, height) {
+    const size = Math.floor(
+      Math.min(width, height) * 0.7
+    );
+
+    return {
+      width: size,
+      height: size
+    };
+  }
+};
+
+function delay(ms) {
+  return new Promise(resolve =>
+    setTimeout(resolve, ms)
+  );
+}
+
+function setStatus(message, type = "info") {
+  const status = document.getElementById("status");
+
+  status.textContent = message;
+
+  status.className =
+    "notification is-" + type + " is-light";
+}
+
+function setButtonDisabled(disabled) {
+  document.getElementById("startButton")
+    .disabled = disabled;
+}
+
+async function stopCamera() {
+  if (scanner) {
+
+    if (scanner.isScanning) {
+      await scanner.stop();
+    }
+
+    scanner.clear();
+    scanner = null;
+  }
+}
+
+async function startCamera() {
+
+  if (starting) return;
+
+  starting = true;
+  setButtonDisabled(true);
+
+  try {
+
+    if (!window.isSecureContext) {
+      throw new Error(
+        "Camera requires HTTPS"
+      );
+    }
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      throw new Error(
+        "Trình duyệt không hỗ trợ camera"
+      );
+    }
+
+    await stopCamera();
+
+    scanner = new Html5Qrcode("reader");
+
+    setStatus(
+      currentStep === 1
+        ? "Bước 1: Quét mã QR Machine Name"
+        : "Bước 2: Quét mã QR Reason",
+      "info"
+    );
+
+    processing = false;
+
+    await scanner.start(
+      { facingMode: "environment" },
+      config,
+      onScanSuccess,
+      function() {}
+    );
+
+  } catch (error) {
+
+    processing = false;
+
+    setStatus(
+      "Không mở được camera. " +
+      "Hãy kiểm tra quyền camera hoặc mở bằng Chrome/Safari. " +
+      error,
+      "danger"
+    );
+
+  } finally {
+
+    starting = false;
+    setButtonDisabled(processing);
+  }
+}
+
+async function onScanSuccess(decodedText) {
+
+  if (processing) return;
+
+  processing = true;
+  setButtonDisabled(true);
+
+  try {
+
+    await stopCamera();
+
+    if (currentStep === 1) {
+
+      machineName = decodedText;
+
+      document.getElementById("machineResult")
+        .textContent = machineName;
+
+      currentStep = 2;
+
+      setStatus(
+        "Đã quét Machine Name. Chuẩn bị quét Reason...",
+        "success"
+      );
+
+      await delay(1500);
+
+      await startCamera();
+
+    } else {
+
+      reason = decodedText;
+
+      document.getElementById("reasonResult")
+        .textContent = reason;
+
+      setStatus(
+        "Đã quét đủ 2 mã QR",
+        "success"
+      );
+
+      await delay(200);
+
+      await confirmAndSave();
+    }
+
+  } catch (error) {
+
+    setStatus(
+      "Lỗi xử lý mã QR: " + error.message,
+      "danger"
+    );
+
+    processing = false;
+    setButtonDisabled(false);
+  }
+}
+
+async function confirmAndSave() {
+
+  const message =
+    "- Machine Name:\n" +
+    machineName +
+    "\n\n- Reason:\n" +
+    reason +
+    "\n\nDo you want to confirm?" +
+    "\nBạn có muốn xác nhận không?";
+
+  const answer = window.confirm(message);
+
+  if (!answer) {
+
+    setStatus("Đã hủy. Chuẩn bị quét lại...", "warning");
+
+    await delay(1000);
+
+    await resetAndStart(true);
+
+    return;
+  }
+
+  await saveData();
+}
+
+async function saveData() {
+
+  setStatus(
+    "Đang ghi dữ liệu vào Google Sheets...",
+    "info"
+  );
+
+  setButtonDisabled(true);
+
+  const payload = {
+    ws: WORKSTATION,
+    class: machineName,
+    id: reason
+  };
+
+  try {
+
+    const response = await fetch(API_URL, {
+
+      method: "POST",
+
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+
+      body: JSON.stringify(payload),
+
+      redirect: "follow"
+
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        "HTTP error: " + response.status
+      );
+    }
+
+    const result = await response.json();
+
+    if (!result.success) {
+      throw new Error(
+        result.message || "Save failed"
+      );
+    }
+
+    setStatus(
+      "Ghi dữ liệu thành công! / Saved successfully!",
+      "success"
+    );
+
+    await delay(2500);
+
+    await resetAndStart(true);
+
+  } catch (error) {
+
+    setStatus(
+      "Không xác nhận được kết quả ghi dữ liệu. " +
+      "Hãy kiểm tra sheet log trước khi quét lại. " +
+      error.message,
+      "danger"
+    );
+
+    processing = false;
+    setButtonDisabled(false);
+  }
+}
+
+async function resetAndStart(internal = false) {
+
+  if (starting) return;
+  if (processing && !internal) return;
+
+  processing = true;
+  setButtonDisabled(true);
+
+  try {
+
+    await stopCamera();
+
+    machineName = null;
+    reason = null;
+
+    currentStep = 1;
+
+    document.getElementById("machineResult")
+      .textContent = "Chưa quét";
+
+    document.getElementById("reasonResult")
+      .textContent = "Chưa quét";
+
+    await startCamera();
+
+  } catch (error) {
+
+    setStatus(
+      "Lỗi: " + error.message,
+      "danger"
+    );
+
+    processing = false;
+    setButtonDisabled(false);
+  }
+}
+
+// Tự động mở camera khi truy cập trang
+window.addEventListener("load", function() {
+  resetAndStart();
+});
+
+</script>
+
+</body>
+</html>
