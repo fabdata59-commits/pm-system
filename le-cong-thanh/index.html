@@ -4,15 +4,36 @@
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzaAjvdComHZFVQmyCvfK67e993xw-h-q5VBHwf6YILKi6BTenCBfRKDdaHHJF7z4gKfQ/exec";
 const config = {fps:2,qrbox:250};
-const statusEl=document.getElementById('status');
-const retry=document.getElementById('retry');
-let scanner=null, scan_first=null, scan_second=null, busy=false, timer=null, generation=0;
-const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function status(text){statusEl.textContent=text;}
-async function stopCamera(){if(scanner){if(scanner.isScanning) await scanner.stop(); await scanner.clear(); scanner=null;}}
-function fail(error){status('Lỗi / Error: '+(error.message||String(error)));retry.hidden=false;}
-async function startScan(){if(busy)return;clearTimeout(timer);busy=true;retry.hidden=true;generation++;try{await stopCamera();scan_first=null;scan_second=null;await openCamera(1);}catch(error){fail(error);}finally{busy=false;}}
-async function openCamera(step){status(step===1?'Scan Machine Name / Quét mã máy':'Scan Reason / Quét lý do');scanner=new Html5Qrcode('reader');const current=generation;let accepted=false;await scanner.start({facingMode:'environment'},config,message=>{if(accepted||current!==generation)return;accepted=true;handleScan(step,message).catch(fail);},()=>{});}
-async function handleScan(step,message){busy=true;try{await stopCamera();if(step===1){scan_first=message;status('Đã quét máy. Chờ 3 giây để quét lý do.');await wait(3000);await openCamera(2);return;}scan_second=message;const answer=confirm('- Machine Name: \n'+scan_first+'\n\n- Reason: '+scan_second+'\n\nDo you want to confirm? - Bạn có muốn xác nhận không?');if(!answer){status('Đã hủy. Bắt đầu lượt mới.');timer=setTimeout(startScan,300);return;}status('Đang gửi dữ liệu...');const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({ws:document.querySelector('.input-ws').value,class:scan_first,id:scan_second}),redirect:'follow',credentials:'omit'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(data.success!==true)throw Error(data.message||'Ghi dữ liệu thất bại');status('Successfully / Thành công. Quét lại sau 10 giây.');alert('Successfully / Thành công');timer=setTimeout(startScan,10000);}catch(error){fail(error);statusEl.textContent+=' — Nếu đã gửi, kiểm tra log trước khi quét lại.';}finally{busy=false;}}
+const statusEl=document.getElementById('status'), retry=document.getElementById('retry');
+const scanner=new Html5Qrcode('reader');
+let phase='idle', machine='', timer=null, running=false;
+function status(t){statusEl.textContent=t;}
+function fail(e){phase='error';status('Lỗi / Error: '+(e.message||String(e)));retry.hidden=false;}
+async function startScan(){
+ if(phase==='starting'||phase==='sending'||phase==='confirming')return;
+ clearTimeout(timer);retry.hidden=true;phase='starting';machine='';
+ try{
+  if(!running){await scanner.start({facingMode:'environment'},config,onScan,()=>{});running=true;}
+  phase='machine';status('Scan Machine Name / Quét mã máy');
+ }catch(e){fail(e);}
+}
+function onScan(message){
+ if(phase==='machine'){
+  machine=message;phase='waiting';status('Đã quét máy. Đổi sang mã Reason. Chờ 3 giây.');
+  timer=setTimeout(()=>{phase='reason';status('Scan Reason / Quét mã lý do');},3000);
+ }else if(phase==='reason' && message!==machine){
+  phase='confirming';setTimeout(()=>submit(message),0);
+ }
+}
+async function submit(reason){
+ if(!confirm('- Machine Name: \n'+machine+'\n\n- Reason: '+reason+'\n\nDo you want to confirm? - Bạn có muốn xác nhận không?')){phase='idle';startScan();return;}
+ phase='sending';status('Đang gửi dữ liệu...');
+ try{
+  const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({ws:document.querySelector('.input-ws').value,class:machine,id:reason}),redirect:'follow',credentials:'omit'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json();if(data.success!==true)throw Error(data.message||'Ghi dữ liệu thất bại');
+  phase='waiting';status('Successfully / Thành công. Quét lại sau 10 giây.');alert('Successfully / Thành công');timer=setTimeout(()=>{phase='idle';startScan();},10000);
+ }catch(e){fail(e);statusEl.textContent+=' — Kiểm tra log trước khi gửi lại.';}
+}
 retry.addEventListener('click',startScan);window.addEventListener('DOMContentLoaded',startScan);
 </script></body></html>
