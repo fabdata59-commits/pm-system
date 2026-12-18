@@ -1,0 +1,1086 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="theme-color" content="#ffe176">
+
+  <title>PM QR Scanner</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: Arial, sans-serif;
+      background: #f5f6f8;
+      color: #222;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: auto;
+    }
+
+    .header {
+      background: #ffe176;
+      padding: 24px 16px;
+      border-radius: 8px;
+    }
+
+    .header h2 {
+      margin: 0 0 8px;
+      font-size: 23px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #555;
+    }
+
+    .card {
+      background: white;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+
+    label {
+      font-size: 14px;
+      color: #555;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 16px;
+      background: #f9fafb;
+    }
+
+    #reader {
+      width: 100%;
+      overflow: hidden;
+      margin-top: 12px;
+      border-radius: 8px;
+    }
+
+    #status {
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 6px;
+      background: #e8f0fe;
+      color: #174ea6;
+      font-weight: bold;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    #status.error {
+      background: #fce8e6;
+      color: #b3261e;
+    }
+
+    #status.success {
+      background: #e6f4ea;
+      color: #137333;
+    }
+
+    #status.warning {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .result {
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+
+    .result:last-child {
+      border-bottom: none;
+    }
+
+    .result-value {
+      margin-top: 5px;
+      color: #174ea6;
+    }
+
+    .steps {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .step {
+      flex: 1;
+      text-align: center;
+      padding: 10px 4px;
+      font-size: 13px;
+      border-radius: 6px;
+      background: #e5e7eb;
+      color: #555;
+    }
+
+    .step.active {
+      background: #2563eb;
+      color: white;
+      font-weight: bold;
+    }
+
+    .step.completed {
+      background: #16803c;
+      color: white;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .primary {
+      background: #2563eb;
+      color: white;
+    }
+
+    .green {
+      background: #16803c;
+      color: white;
+    }
+
+    .secondary {
+      background: #e5e7eb;
+      color: #222;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: #888;
+      margin: 24px 0 12px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <h2 id="title">PM QR Scanner</h2>
+
+    <div class="subtitle">
+      Preventive Maintenance
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Work station / Employee</label>
+
+    <input id="ws" type="text" readonly>
+  </div>
+
+  <div class="steps">
+    <div id="step1" class="step active">
+      1. Machine
+    </div>
+
+    <div id="step2" class="step">
+      2. Reason
+    </div>
+
+    <div id="step3" class="step">
+      3. Confirm
+    </div>
+  </div>
+
+  <div id="status">
+    Đang khởi tạo hệ thống...
+  </div>
+
+  <div id="reader"></div>
+
+  <div class="card">
+
+    <div class="result">
+      <b>Machine Name:</b>
+
+      <div id="machine" class="result-value">
+        Chưa quét
+      </div>
+    </div>
+
+    <div class="result">
+      <b>Reason:</b>
+
+      <div id="reason" class="result-value">
+        Chưa quét
+      </div>
+    </div>
+
+  </div>
+
+  <button id="startBtn"
+          class="primary"
+          onclick="startCamera()">
+    Mở camera
+  </button>
+
+  <button id="nextBtn"
+          class="primary"
+          onclick="scanReason()"
+          hidden>
+    Tiếp tục quét lý do
+  </button>
+
+  <button id="saveBtn"
+          class="green"
+          onclick="saveData()"
+          hidden>
+    Xác nhận và lưu
+  </button>
+
+  <button id="resetBtn"
+          class="secondary"
+          onclick="resetScan()">
+    Quét lại từ đầu
+  </button>
+
+  <div class="footer">
+    FAB-9 | Preventive Maintenance System
+  </div>
+
+</div>
+
+<script>
+
+  // =====================================
+  // 1. ĐƯỜNG DẪN GOOGLE APPS SCRIPT
+  // =====================================
+
+  const API_URL =
+    "https://script.google.com/macros/s/AKfycbzfCof1SiOOEt1-rE6CObQ0ZiRdx9sB_vUWXOFQ7pEf71N1AJ5uvcG1KU-Ju0HbJe6aTA/exec";
+
+
+  // =====================================
+  // 2. DANH SÁCH NHÂN VIÊN
+  // =====================================
+
+  const STAFF = {
+    "PM001": "NGUYEN VAN SON",
+    "PM002": "NGUYEN TUNG VY",
+    "PM003": "PHAN VAN DUNG",
+    "PM004": "CAO TIEN TRUNG",
+    "PM005": "NGUYEN VAN HUNG",
+    "PM006": "PHAN VAN TRONG",
+    "PM007": "LE NGUYEN XUAN TU",
+    "PM008": "LE CONG THANH",
+    "PM009": "DAU THANH PHUONG",
+    "PM010": "NGUYEN THANH LONG"
+  };
+
+
+  // =====================================
+  // 3. ĐỌC MÃ NHÂN VIÊN TỪ URL
+  // =====================================
+
+  const params = new URLSearchParams(
+    window.location.search
+  );
+
+  const STAFF_ID = (params.get("staff") || "")
+    .trim()
+    .toUpperCase();
+
+  const VALID_STAFF =
+    Object.prototype.hasOwnProperty.call(
+      STAFF,
+      STAFF_ID
+    );
+
+  const WORK_STATION = VALID_STAFF
+    ? STAFF[STAFF_ID]
+    : "";
+
+  const $ = id => document.getElementById(id);
+
+  $("title").textContent = VALID_STAFF
+    ? WORK_STATION + " - PM"
+    : "PM QR Scanner";
+
+  $("ws").value = WORK_STATION;
+
+  document.title = VALID_STAFF
+    ? WORK_STATION + " - PM"
+    : "PM QR Scanner";
+
+
+  // =====================================
+  // 4. BIẾN QUẢN LÝ TRẠNG THÁI
+  // =====================================
+
+  let scanner = null;
+
+  let cameraRunning = false;
+  let starting = false;
+  let saving = false;
+  let resetting = false;
+
+  let machine = "";
+  let reason = "";
+  let requestId = "";
+
+  let step = 1;
+  let scanLocked = false;
+  let uncertainSave = false;
+
+
+  // =====================================
+  // 5. CÁC HÀM HIỂN THỊ
+  // =====================================
+
+  function setStatus(message, type = "") {
+
+    $("status").textContent = message;
+    $("status").className = type;
+
+  }
+
+
+  function updateResults() {
+
+    $("machine").textContent =
+      machine || "Chưa quét";
+
+    $("reason").textContent =
+      reason || "Chưa quét";
+
+  }
+
+
+  function updateSteps() {
+
+    $("step1").className =
+      step === 1
+        ? "step active"
+        : "step completed";
+
+    $("step2").className =
+      step === 2 || step === 3
+        ? "step active"
+        : step >= 4
+          ? "step completed"
+          : "step";
+
+    $("step3").className =
+      step === 4
+        ? "step active"
+        : "step";
+
+  }
+
+
+  function updateButtons() {
+
+    if (!VALID_STAFF) {
+
+      $("startBtn").hidden = true;
+      $("nextBtn").hidden = true;
+      $("saveBtn").hidden = true;
+      $("resetBtn").hidden = true;
+
+      return;
+    }
+
+    $("startBtn").hidden =
+      cameraRunning || step === 4;
+
+    $("startBtn").disabled =
+      starting || saving || resetting;
+
+    $("nextBtn").hidden =
+      step !== 2;
+
+    $("nextBtn").disabled =
+      starting || saving || resetting;
+
+    $("saveBtn").hidden =
+      step !== 4;
+
+    $("saveBtn").disabled =
+      saving || resetting;
+
+    $("saveBtn").textContent =
+      saving
+        ? "Đang lưu dữ liệu..."
+        : uncertainSave
+          ? "Thử gửi lại"
+          : "Xác nhận và lưu";
+
+    $("resetBtn").disabled =
+      saving || starting || resetting;
+
+  }
+
+
+  function refreshUI() {
+
+    updateResults();
+    updateSteps();
+    updateButtons();
+
+  }
+
+
+  // =====================================
+  // 6. THÔNG BÁO LỖI CAMERA
+  // =====================================
+
+  function cameraErrorMessage(error) {
+
+    const detail = String(
+      error && error.message
+        ? error.message
+        : error
+    );
+
+    if (/NotAllowed|Permission|denied/i.test(detail)) {
+
+      return "Camera chưa được cấp quyền. " +
+        "Hãy cho phép Camera trong cài đặt " +
+        "trình duyệt rồi nhấn Mở camera.";
+
+    }
+
+    if (/NotFound|DevicesNotFound/i.test(detail)) {
+
+      return "Không tìm thấy camera trên thiết bị.";
+
+    }
+
+    if (/NotReadable|TrackStart|in use/i.test(detail)) {
+
+      return "Camera có thể đang được ứng dụng khác sử dụng. " +
+        "Hãy đóng ứng dụng đó rồi thử lại.";
+
+    }
+
+    return "Không mở được camera: " + detail;
+
+  }
+
+
+  // =====================================
+  // 7. KHỞI ĐỘNG CAMERA
+  // =====================================
+
+  async function startCamera() {
+
+    if (!VALID_STAFF ||
+        starting ||
+        cameraRunning ||
+        saving ||
+        step === 4) {
+
+      return;
+    }
+
+    starting = true;
+
+    updateButtons();
+
+    try {
+
+      if (!window.isSecureContext) {
+
+        throw new Error(
+          "Trang web phải sử dụng HTTPS."
+        );
+
+      }
+
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+
+        throw new Error(
+          "Trình duyệt không hỗ trợ truy cập camera."
+        );
+
+      }
+
+      if (typeof Html5Qrcode === "undefined") {
+
+        throw new Error(
+          "Không tải được thư viện quét QR. " +
+          "Vui lòng kiểm tra kết nối mạng và tải lại trang."
+        );
+
+      }
+
+      setStatus("Đang mở camera...");
+
+      if (!scanner) {
+
+        scanner = new Html5Qrcode("reader");
+
+      }
+
+      await scanner.start(
+
+        {
+          facingMode: "environment"
+        },
+
+        {
+          fps: 10,
+
+          qrbox: function(width, height) {
+
+            const size = Math.floor(
+              Math.min(width, height) * 0.75
+            );
+
+            return {
+              width: size,
+              height: size
+            };
+
+          }
+        },
+
+        onScanSuccess,
+
+        function() {
+          // Bỏ qua lỗi khi chưa tìm thấy mã QR
+        }
+
+      );
+
+      cameraRunning = true;
+
+      if (step === 1) {
+
+        setStatus(
+          "Bước 1: Quét mã QR của máy"
+        );
+
+      } else if (step === 2) {
+
+        setStatus(
+          "Đã quét mã máy. Nhấn Tiếp tục quét lý do.",
+          "success"
+        );
+
+      } else if (step === 3) {
+
+        setStatus(
+          "Bước 2: Quét mã QR lý do bảo trì"
+        );
+
+      }
+
+    } catch (error) {
+
+      cameraRunning = false;
+
+      setStatus(
+        cameraErrorMessage(error),
+        "error"
+      );
+
+      console.error("Camera error:", error);
+
+      if (scanner) {
+
+        try {
+          scanner.clear();
+          scanner = null;
+        } catch (clearError) {
+          console.error(clearError);
+        }
+
+      }
+
+    } finally {
+
+      starting = false;
+
+      updateButtons();
+
+    }
+
+  }
+
+
+  // =====================================
+  // 8. DỪNG CAMERA
+  // =====================================
+
+  async function stopCamera() {
+
+    if (!scanner || !cameraRunning) {
+      return;
+    }
+
+    try {
+
+      await scanner.stop();
+
+      cameraRunning = false;
+
+      scanner.clear();
+
+      scanner = null;
+
+    } catch (error) {
+
+      console.error("Stop camera error:", error);
+
+    } finally {
+
+      updateButtons();
+
+    }
+
+  }
+
+
+  // =====================================
+  // 9. TẠO MÃ GIAO DỊCH CHỐNG TRÙNG
+  // =====================================
+
+  function createRequestId() {
+
+    if (window.crypto &&
+        typeof window.crypto.randomUUID === "function") {
+
+      return window.crypto.randomUUID();
+
+    }
+
+    return STAFF_ID + "-" +
+      Date.now() + "-" +
+      Math.random().toString(36).slice(2);
+
+  }
+
+
+  // =====================================
+  // 10. XỬ LÝ KẾT QUẢ QUÉT QR
+  // =====================================
+
+  function onScanSuccess(decodedText) {
+
+    if (!VALID_STAFF ||
+        scanLocked ||
+        saving ||
+        resetting) {
+
+      return;
+    }
+
+    const value = String(decodedText).trim();
+
+    if (!value) return;
+
+
+    // BƯỚC 1: QUÉT MÃ MÁY
+
+    if (step === 1) {
+
+      scanLocked = true;
+
+      machine = value;
+
+      step = 2;
+
+      refreshUI();
+
+      setStatus(
+        "Đã quét mã máy thành công. " +
+        "Đưa camera ra khỏi mã máy và nhấn " +
+        "Tiếp tục quét lý do.",
+        "success"
+      );
+
+      return;
+
+    }
+
+
+    // BƯỚC 2: QUÉT MÃ LÝ DO
+
+    if (step === 3) {
+
+      // Không đọc lại mã máy vừa quét
+      if (value === machine) {
+        return;
+      }
+
+      scanLocked = true;
+
+      reason = value;
+
+      requestId = createRequestId();
+
+      uncertainSave = false;
+
+      step = 4;
+
+      refreshUI();
+
+      setStatus(
+        "Đã quét đầy đủ thông tin. " +
+        "Vui lòng kiểm tra và nhấn Xác nhận và lưu.",
+        "success"
+      );
+
+    }
+
+  }
+
+
+  // =====================================
+  // 11. CHUYỂN SANG QUÉT LÝ DO
+  // =====================================
+
+  function scanReason() {
+
+    if (!VALID_STAFF ||
+        step !== 2 ||
+        saving ||
+        resetting) {
+
+      return;
+    }
+
+    step = 3;
+
+    scanLocked = false;
+
+    refreshUI();
+
+    setStatus(
+      "Bước 2: Quét mã QR lý do bảo trì"
+    );
+
+    if (!cameraRunning) {
+
+      startCamera();
+
+    }
+
+  }
+
+
+  // =====================================
+  // 12. GỬI DỮ LIỆU VỀ GOOGLE SHEETS
+  // =====================================
+
+  async function saveData() {
+
+    if (!VALID_STAFF ||
+        saving ||
+        resetting ||
+        step !== 4 ||
+        !machine ||
+        !reason ||
+        !requestId) {
+
+      return;
+    }
+
+    saving = true;
+
+    updateButtons();
+
+    setStatus("Đang lưu dữ liệu...");
+
+    const payload = {
+
+      staff: STAFF_ID,
+
+      class: machine,
+
+      id: reason,
+
+      requestId: requestId
+
+    };
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(
+      () => controller.abort(),
+      30000
+    );
+
+    let saved = false;
+
+    try {
+
+      const response = await fetch(API_URL, {
+
+        method: "POST",
+
+        headers: {
+          "Content-Type": "text/plain;charset=UTF-8"
+        },
+
+        body: JSON.stringify(payload),
+
+        redirect: "follow",
+
+        signal: controller.signal
+
+      });
+
+      if (!response.ok) {
+
+        throw new Error(
+          "HTTP Error: " + response.status
+        );
+
+      }
+
+      const result = await response.json();
+
+      if (!result.success) {
+
+        throw new Error(
+          result.message || "Lưu dữ liệu thất bại."
+        );
+
+      }
+
+      saved = true;
+
+      uncertainSave = false;
+
+      setStatus(
+        result.duplicate
+          ? "Giao dịch này đã được lưu trước đó."
+          : "Lưu dữ liệu thành công!",
+        "success"
+      );
+
+      $("saveBtn").hidden = true;
+
+      await new Promise(
+        resolve => setTimeout(resolve, 2000)
+      );
+
+    } catch (error) {
+
+      uncertainSave = true;
+
+      const detail =
+        error.name === "AbortError"
+          ? "Quá thời gian chờ phản hồi."
+          : String(error.message || error);
+
+      setStatus(
+        "Chưa xác nhận được kết quả lưu. " +
+        detail +
+        " Hãy nhấn Thử gửi lại. " +
+        "Không cần quét lại mã QR.",
+        "error"
+      );
+
+      console.error("Save error:", error);
+
+    } finally {
+
+      clearTimeout(timeout);
+
+      saving = false;
+
+      if (saved) {
+
+        await resetScan(true);
+
+      } else {
+
+        updateButtons();
+
+      }
+
+    }
+
+  }
+
+
+  // =====================================
+  // 13. BẮT ĐẦU LƯỢT QUÉT MỚI
+  // =====================================
+
+  async function resetScan(afterSave = false) {
+
+    if (!VALID_STAFF ||
+        saving ||
+        starting ||
+        resetting) {
+
+      return;
+    }
+
+    if (!afterSave && (machine || reason)) {
+
+      const message = uncertainSave
+
+        ? "Giao dịch trước chưa xác nhận được kết quả lưu. " +
+          "Bạn nên thử gửi lại để tránh mất hoặc trùng dữ liệu. " +
+          "Bạn vẫn muốn quét lại từ đầu?"
+
+        : "Bạn có muốn xóa kết quả hiện tại " +
+          "và quét lại từ đầu không?";
+
+      if (!window.confirm(message)) {
+
+        return;
+
+      }
+
+    }
+
+    resetting = true;
+
+    scanLocked = true;
+
+    machine = "";
+    reason = "";
+    requestId = "";
+
+    uncertainSave = false;
+
+    step = 1;
+
+    refreshUI();
+
+    setStatus(
+      "Chuẩn bị lượt quét mới. " +
+      "Vui lòng đưa mã QR cũ ra khỏi camera.",
+      "warning"
+    );
+
+    try {
+
+      await new Promise(
+        resolve => setTimeout(resolve, 1500)
+      );
+
+      if (!cameraRunning) {
+
+        await startCamera();
+
+      }
+
+      scanLocked = false;
+
+      if (cameraRunning) {
+
+        setStatus(
+          "Bước 1: Quét mã QR của máy"
+        );
+
+      }
+
+    } finally {
+
+      resetting = false;
+
+      refreshUI();
+
+    }
+
+  }
+
+
+  // =====================================
+  // 14. XỬ LÝ KHI RỜI TRANG
+  // =====================================
+
+  window.addEventListener("pagehide", function() {
+
+    stopCamera().catch(console.error);
+
+  });
+
+
+  // =====================================
+  // 15. KHÔI PHỤC KHI QUAY LẠI TRANG
+  // =====================================
+
+  window.addEventListener("pageshow", function(event) {
+
+    if (event.persisted &&
+        VALID_STAFF &&
+        step !== 4 &&
+        !cameraRunning) {
+
+      startCamera();
+
+    }
+
+  });
+
+
+  // =====================================
+  // 16. KHỞI TẠO HỆ THỐNG
+  // =====================================
+
+  window.addEventListener("load", function() {
+
+    refreshUI();
+
+    if (!VALID_STAFF) {
+
+      setStatus(
+        "Đường dẫn không hợp lệ hoặc thiếu mã nhân viên. " +
+        "Vui lòng sử dụng đúng đường dẫn được cấp.",
+        "error"
+      );
+
+      return;
+
+    }
+
+    startCamera();
+
+  });
+
+</script>
+
+</body>
+</html>
